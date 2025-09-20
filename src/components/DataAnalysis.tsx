@@ -1,0 +1,262 @@
+import { useState, useMemo } from 'react';
+import type { Transaction, Tag } from '../types';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+
+interface DataAnalysisProps {
+  transactions: Transaction[];
+  tags: Tag[];
+}
+
+type TimeFilter = 'all' | 'week' | 'month' | 'quarter' | 'year';
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658', '#FF7C7C'];
+
+const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('month');
+
+  const filteredTransactions = useMemo(() => {
+    const now = new Date();
+    let cutoffDate = new Date();
+
+    switch (timeFilter) {
+      case 'week':
+        cutoffDate.setDate(now.getDate() - 7);
+        break;
+      case 'month':
+        cutoffDate.setMonth(now.getMonth() - 1);
+        break;
+      case 'quarter':
+        cutoffDate.setMonth(now.getMonth() - 3);
+        break;
+      case 'year':
+        cutoffDate.setFullYear(now.getFullYear() - 1);
+        break;
+      default:
+        cutoffDate = new Date(0); // All time
+    }
+
+    return transactions.filter(transaction => {
+      const transactionDate = new Date(transaction.date);
+      const isInTimeRange = transactionDate >= cutoffDate;
+      
+      if (selectedCategories.length === 0) {
+        return isInTimeRange;
+      }
+      
+      return isInTimeRange && transaction.tags.some(tag => selectedCategories.includes(tag));
+    });
+  }, [transactions, selectedCategories, timeFilter]);
+
+  const chartData = useMemo(() => {
+    const categoryTotals = new Map<string, { amount: number; count: number }>();
+
+    filteredTransactions.forEach(transaction => {
+      transaction.tags.forEach(tagName => {
+        const current = categoryTotals.get(tagName) || { amount: 0, count: 0 };
+        categoryTotals.set(tagName, {
+          amount: current.amount + transaction.amount,
+          count: current.count + 1
+        });
+      });
+    });
+
+    return Array.from(categoryTotals.entries()).map(([category, data]) => ({
+      category,
+      amount: Math.round(data.amount * 100) / 100,
+      count: data.count
+    })).sort((a, b) => b.amount - a.amount);
+  }, [filteredTransactions]);
+
+  const totalSpent = useMemo(() => {
+    return filteredTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+  }, [filteredTransactions]);
+
+  const handleCategoryToggle = (category: string) => {
+    setSelectedCategories(prev => 
+      prev.includes(category)
+        ? prev.filter(c => c !== category)
+        : [...prev, category]
+    );
+  };
+
+  const timeFilterOptions = [
+    { value: 'week' as TimeFilter, label: 'Last Week' },
+    { value: 'month' as TimeFilter, label: 'Last Month' },
+    { value: 'quarter' as TimeFilter, label: 'Last 3 Months' },
+    { value: 'year' as TimeFilter, label: 'Last Year' },
+    { value: 'all' as TimeFilter, label: 'All Time' },
+  ];
+
+  if (transactions.length === 0) {
+    return (
+      <div className="p-6 text-center">
+        <div className="text-gray-500 text-lg mb-4">No transactions yet</div>
+        <p className="text-gray-400">Add some transactions in the Data Entry tab to see your spending analysis.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <h2 className="text-xl font-semibold text-gray-900 mb-6">Spending Analysis</h2>
+      
+      {/* Filters */}
+      <div className="mb-6 space-y-4">
+        {/* Time Filter */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Time Period</label>
+          <div className="flex flex-wrap gap-2">
+            {timeFilterOptions.map(option => (
+              <button
+                key={option.value}
+                onClick={() => setTimeFilter(option.value)}
+                className={`px-3 py-1 rounded-full text-sm font-medium ${
+                  timeFilter === option.value
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Category Filter */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Categories {selectedCategories.length > 0 && `(${selectedCategories.length} selected)`}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {tags.map(tag => (
+              <button
+                key={tag.id}
+                onClick={() => handleCategoryToggle(tag.name)}
+                className={`px-3 py-1 rounded-full text-sm font-medium ${
+                  selectedCategories.includes(tag.name)
+                    ? 'bg-green-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                {tag.name}
+              </button>
+            ))}
+            {selectedCategories.length > 0 && (
+              <button
+                onClick={() => setSelectedCategories([])}
+                className="px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-700 hover:bg-red-200"
+              >
+                Clear All
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div className="bg-blue-50 p-4 rounded-lg">
+          <div className="text-2xl font-bold text-blue-900">${totalSpent.toFixed(2)}</div>
+          <div className="text-blue-700 text-sm">Total Spent</div>
+        </div>
+        <div className="bg-green-50 p-4 rounded-lg">
+          <div className="text-2xl font-bold text-green-900">{filteredTransactions.length}</div>
+          <div className="text-green-700 text-sm">Transactions</div>
+        </div>
+        <div className="bg-purple-50 p-4 rounded-lg">
+          <div className="text-2xl font-bold text-purple-900">
+            ${filteredTransactions.length > 0 ? (totalSpent / filteredTransactions.length).toFixed(2) : '0.00'}
+          </div>
+          <div className="text-purple-700 text-sm">Avg per Transaction</div>
+        </div>
+      </div>
+
+      {chartData.length > 0 ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Pie Chart */}
+          <div className="bg-white p-4 border rounded-lg">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Spending by Category</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={(entry: any) => `${entry.category} ${(entry.percent * 100).toFixed(0)}%`}
+                  outerRadius={80}
+                  fill="#8884d8"
+                  dataKey="amount"
+                >
+                  {chartData.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(value) => [`$${value}`, 'Amount']} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Bar Chart */}
+          <div className="bg-white p-4 border rounded-lg">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Amount by Category</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="category" />
+                <YAxis />
+                <Tooltip formatter={(value) => [`$${value}`, 'Amount']} />
+                <Legend />
+                <Bar dataKey="amount" fill="#8884d8" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      ) : (
+        <div className="text-center text-gray-500 mt-8">
+          <p>No data available for the selected filters.</p>
+          <p className="text-sm mt-2">Try adjusting your time period or category selection.</p>
+        </div>
+      )}
+
+      {/* Transaction List */}
+      {filteredTransactions.length > 0 && (
+        <div className="mt-8">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Transactions</h3>
+          <div className="bg-white border rounded-lg overflow-hidden">
+            <div className="max-h-64 overflow-y-auto">
+              {filteredTransactions
+                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                .slice(0, 10)
+                .map(transaction => (
+                  <div key={transaction.id} className="px-4 py-3 border-b border-gray-200 last:border-b-0">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <div className="font-medium text-gray-900">{transaction.name}</div>
+                        <div className="text-sm text-gray-500">
+                          {new Date(transaction.date).toLocaleDateString()}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {transaction.tags.map(tag => (
+                            <span key={tag} className="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="text-lg font-semibold text-gray-900">
+                        ${transaction.amount.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default DataAnalysis;
