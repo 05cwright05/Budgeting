@@ -34,6 +34,13 @@ function App() {
     return newTag;
   };
 
+  const deleteTransaction = (transactionId: string) => {
+    setData(prev => ({
+      ...prev,
+      transactions: prev.transactions.filter(t => t.id !== transactionId)
+    }));
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 py-8">
@@ -46,7 +53,7 @@ function App() {
             <nav className="-mb-px flex space-x-8">
               <button
                 onClick={() => setActiveTab('entry')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                className={`py-2 px-1 border-b-2 font-medium text-sm cursor-pointer ${
                   activeTab === 'entry'
                     ? 'border-blue-500 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -56,7 +63,7 @@ function App() {
               </button>
               <button
                 onClick={() => setActiveTab('analysis')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                className={`py-2 px-1 border-b-2 font-medium text-sm cursor-pointer ${
                   activeTab === 'analysis'
                     ? 'border-blue-500 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -80,6 +87,7 @@ function App() {
             <DataAnalysis 
               transactions={data.transactions}
               tags={data.tags}
+              onDeleteTransaction={deleteTransaction}
             />
           )}
         </div>

@@ -80,7 +80,7 @@ const TagSelector: React.FC<TagSelectorProps> = ({ tags, selectedTags, onTagsCha
               <button
                 type="button"
                 onClick={() => handleTagToggle(tag.name)}
-                className="ml-1 text-blue-600 hover:text-blue-800"
+                className="ml-1 text-blue-600 hover:text-blue-800 cursor-pointer"
               >
                 ×
               </button>
@@ -97,8 +97,16 @@ const TagSelector: React.FC<TagSelectorProps> = ({ tags, selectedTags, onTagsCha
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onFocus={() => setIsOpen(true)}
+          onBlur={() => {
+            // Check if focus is moving to an element within our dropdown
+            setTimeout(() => {
+              if (dropdownRef.current && !dropdownRef.current.contains(document.activeElement)) {
+                setIsOpen(false);
+              }
+            }, 0);
+          }}
           onKeyDown={handleKeyDown}
-          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-hand"
           placeholder="Search or add categories..."
         />
         
@@ -116,7 +124,7 @@ const TagSelector: React.FC<TagSelectorProps> = ({ tags, selectedTags, onTagsCha
                       setSearchTerm('');
                       inputRef.current?.focus();
                     }}
-                    className={`w-full text-left px-3 py-2 hover:bg-gray-100 ${
+                    className={`w-full text-left px-3 py-2 hover:bg-gray-100 cursor-pointer ${
                       selectedTags.includes(tag.name) 
                         ? 'bg-blue-50 text-blue-700' 
                         : 'text-gray-900'
@@ -135,7 +143,7 @@ const TagSelector: React.FC<TagSelectorProps> = ({ tags, selectedTags, onTagsCha
               <button
                 type="button"
                 onClick={handleAddNewTag}
-                className="w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100"
+                className="w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 cursor-pointer"
               >
                 <span className="text-green-600">+ Create "{searchTerm}"</span>
               </button>

@@ -5,15 +5,20 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Toolti
 interface DataAnalysisProps {
   transactions: Transaction[];
   tags: Tag[];
+  onDeleteTransaction: (id: string) => void;
 }
 
 type TimeFilter = 'all' | 'week' | 'month' | 'quarter' | 'year';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658', '#FF7C7C'];
 
-const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
+const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags, onDeleteTransaction }) => {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('month');
+  const [deleteConfirm, setDeleteConfirm] = useState<{ show: boolean; transaction: Transaction | null }>({
+    show: false,
+    transaction: null
+  });
 
   const filteredTransactions = useMemo(() => {
     const now = new Date();
@@ -80,6 +85,21 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
     );
   };
 
+  const handleDeleteClick = (transaction: Transaction) => {
+    setDeleteConfirm({ show: true, transaction });
+  };
+
+  const handleDeleteConfirm = () => {
+    if (deleteConfirm.transaction) {
+      onDeleteTransaction(deleteConfirm.transaction.id);
+      setDeleteConfirm({ show: false, transaction: null });
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteConfirm({ show: false, transaction: null });
+  };
+
   const timeFilterOptions = [
     { value: 'week' as TimeFilter, label: 'Last Week' },
     { value: 'month' as TimeFilter, label: 'Last Month' },
@@ -111,7 +131,7 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
               <button
                 key={option.value}
                 onClick={() => setTimeFilter(option.value)}
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
+                className={`px-3 py-1 rounded-full text-sm font-medium cursor-pointer ${
                   timeFilter === option.value
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -133,7 +153,7 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
               <button
                 key={tag.id}
                 onClick={() => handleCategoryToggle(tag.name)}
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
+                className={`px-3 py-1 rounded-full text-sm font-medium cursor-pointer ${
                   selectedCategories.includes(tag.name)
                     ? 'bg-green-600 text-white'
                     : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -145,7 +165,7 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
             {selectedCategories.length > 0 && (
               <button
                 onClick={() => setSelectedCategories([])}
-                className="px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-700 hover:bg-red-200"
+                className="px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-700 hover:bg-red-200 cursor-pointer"
               >
                 Clear All
               </button>
@@ -232,7 +252,7 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
                 .map(transaction => (
                   <div key={transaction.id} className="px-4 py-3 border-b border-gray-200 last:border-b-0">
                     <div className="flex justify-between items-start">
-                      <div>
+                      <div className="flex-1">
                         <div className="font-medium text-gray-900">{transaction.name}</div>
                         <div className="text-sm text-gray-500">
                           {new Date(transaction.date).toLocaleDateString()}
@@ -245,12 +265,49 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags }) => {
                           ))}
                         </div>
                       </div>
-                      <div className="text-lg font-semibold text-gray-900">
-                        ${transaction.amount.toFixed(2)}
+                      <div className="flex items-center gap-3">
+                        <div className="text-lg font-semibold text-gray-900">
+                          ${transaction.amount.toFixed(2)}
+                        </div>
+                        <button
+                          onClick={() => handleDeleteClick(transaction)}
+                          className="text-red-500 hover:text-red-700 cursor-pointer p-1"
+                          title="Delete transaction"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   </div>
                 ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm.show && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Delete Transaction</h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete "{deleteConfirm.transaction?.name}"? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={handleDeleteCancel}
+                className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                className="px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 cursor-pointer"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>
