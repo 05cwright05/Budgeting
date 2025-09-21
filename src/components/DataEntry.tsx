@@ -13,6 +13,11 @@ const DataEntry: React.FC<DataEntryProps> = ({ tags, onAddTransaction, onAddTag 
   const [transactionName, setTransactionName] = useState('');
   const [amount, setAmount] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [date, setDate] = useState(() => {
+    // Default to today's date in YYYY-MM-DD format for date input
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,12 +34,13 @@ const DataEntry: React.FC<DataEntryProps> = ({ tags, onAddTransaction, onAddTag 
     }
 
     const now = new Date().toISOString();
+    const selectedDate = new Date(date).toISOString();
     const transaction: Transaction = {
       id: generateId(),
       name: transactionName.trim(),
       amount: parsedAmount,
       tags: selectedTags,
-      date: now,
+      date: selectedDate,
       createdAt: now,
     };
 
@@ -44,6 +50,9 @@ const DataEntry: React.FC<DataEntryProps> = ({ tags, onAddTransaction, onAddTag 
     setTransactionName('');
     setAmount('');
     setSelectedTags([]);
+    // Reset date to today
+    const today = new Date();
+    setDate(today.toISOString().split('T')[0]);
   };
 
   return (
@@ -80,6 +89,20 @@ const DataEntry: React.FC<DataEntryProps> = ({ tags, onAddTransaction, onAddTag 
             onChange={(e) => setAmount(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             placeholder="0.00"
+          />
+        </div>
+
+        {/* Date */}
+        <div>
+          <label htmlFor="date" className="block text-sm font-medium text-gray-700 mb-2">
+            Date
+          </label>
+          <input
+            type="date"
+            id="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
           />
         </div>
 
