@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import type { Transaction, Tag } from '../types';
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 interface DataAnalysisProps {
   transactions: Transaction[];
@@ -19,6 +19,7 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags, onDelet
     show: false,
     transaction: null
   });
+  const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
 
   const filteredTransactions = useMemo(() => {
     const now = new Date();
@@ -77,6 +78,66 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags, onDelet
     return filteredTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
   }, [filteredTransactions]);
 
+  const weeklyData = useMemo(() => {
+    const weeklyTotals = new Map<string, number>();
+    
+    filteredTransactions.forEach(transaction => {
+      const date = new Date(transaction.date);
+      // Get Monday of the week (week start)
+      const monday = new Date(date);
+      const dayOfWeek = date.getDay();
+      const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // Handle Sunday (0) and other days
+      monday.setDate(date.getDate() + daysToMonday);
+      
+      const weekKey = monday.toISOString().split('T')[0]; // YYYY-MM-DD format
+      const current = weeklyTotals.get(weekKey) || 0;
+      weeklyTotals.set(weekKey, current + transaction.amount);
+    });
+
+    return Array.from(weeklyTotals.entries())
+      .map(([week, amount]) => ({
+        week,
+        amount: Math.round(amount * 100) / 100,
+        weekLabel: new Date(week).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      }))
+      .sort((a, b) => a.week.localeCompare(b.week));
+  }, [filteredTransactions]);
+
+  const dailyData = useMemo(() => {
+    if (!selectedWeek) return [];
+    
+    const weekStart = new Date(selectedWeek);
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 6);
+    
+    const dailyTotals = new Map<string, number>();
+    
+    // Initialize all days of the week with 0
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(weekStart);
+      day.setDate(weekStart.getDate() + i);
+      const dayKey = day.toISOString().split('T')[0];
+      dailyTotals.set(dayKey, 0);
+    }
+    
+    filteredTransactions.forEach(transaction => {
+      const transactionDate = new Date(transaction.date);
+      if (transactionDate >= weekStart && transactionDate <= weekEnd) {
+        const dayKey = transactionDate.toISOString().split('T')[0];
+        const current = dailyTotals.get(dayKey) || 0;
+        dailyTotals.set(dayKey, current + transaction.amount);
+      }
+    });
+
+    return Array.from(dailyTotals.entries())
+      .map(([day, amount]) => ({
+        day,
+        amount: Math.round(amount * 100) / 100,
+        dayLabel: new Date(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+      }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+  }, [filteredTransactions, selectedWeek]);
+
   const handleCategoryToggle = (category: string) => {
     setSelectedCategories(prev => 
       prev.includes(category)
@@ -98,6 +159,12 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags, onDelet
 
   const handleDeleteCancel = () => {
     setDeleteConfirm({ show: false, transaction: null });
+  };
+
+  const handleWeekClick = (data: any) => {
+    if (data && data.week) {
+      setSelectedWeek(selectedWeek === data.week ? null : data.week);
+    }
   };
 
   const timeFilterOptions = [
@@ -191,6 +258,67 @@ const DataAnalysis: React.FC<DataAnalysisProps> = ({ transactions, tags, onDelet
           <div className="text-purple-700 text-sm">Avg per Transaction</div>
         </div>
       </div>
+
+      {/* Weekly Trend Chart */}
+      {weeklyData.length > 0 && (
+        <div className="mb-8">
+          <div className="bg-white p-6 border rounded-lg">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">
+              Weekly Spending Trend 
+              <span className="text-sm text-gray-500 ml-2">(Click on a week to see daily breakdown)</span>
+            </h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={weeklyData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis 
+                  dataKey="weekLabel" 
+                  tick={{ fontSize: 12 }}
+                />
+                <YAxis />
+                <Tooltip 
+                  formatter={(value) => [`$${value}`, 'Amount']}
+                  labelFormatter={(label) => `Week of ${label}`}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="amount" 
+                  stroke="#2563eb" 
+                  strokeWidth={3}
+                  dot={{ fill: '#2563eb', strokeWidth: 2, r: 4 }}
+                  activeDot={{ r: 6, onClick: handleWeekClick }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          
+          {/* Daily Breakdown */}
+          {selectedWeek && (
+            <div className="mt-4 bg-white p-6 border rounded-lg">
+              <h4 className="text-md font-medium text-gray-900 mb-4">
+                Daily Breakdown - Week of {new Date(selectedWeek).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                <button 
+                  onClick={() => setSelectedWeek(null)}
+                  className="ml-3 text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
+                >
+                  (Close)
+                </button>
+              </h4>
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={dailyData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis 
+                    dataKey="dayLabel" 
+                    tick={{ fontSize: 11 }}
+                  />
+                  <YAxis />
+                  <Tooltip formatter={(value) => [`$${value}`, 'Amount']} />
+                  <Bar dataKey="amount" fill="#059669" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      )}
 
       {chartData.length > 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
